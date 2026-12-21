@@ -1,0 +1,18 @@
+// Shells and download tools started by web application server processess
+// Setting WebServerProcessess dynamic variable to various server technologies
+let WebServerProcesses = dynamic([ "w3wp.exe", "httpd", "apache2", "nginx", "lightpd", "java", "node"]);
+// Setting ShellsandTools dynamic variable to shell tools commonly executed
+let ShellsandTools = dynamic([ "sh", "bash", "dash", "zsh", "cmd.exe", "powershell.exe", "pwsh", "pwsh.exe", "curl", "wget", "nc", "ncat", "certutil.exe", "python3", "perl"]);
+DeviceProcessEvents
+// Finds process spawned by web servers and filters the parent process in WebServerProcesses or php
+| where InitiatingProcessFileName in~ (WebServerProcesses)
+  or InitiatingProcessFileName startswith "php"
+| where FileName in~ (ShellAndTools)
+// Group the events together and calculate the statistics
+// Counts the number of unique command lines executed and creates a unique list of tools used
+| summarize DistinctCommands = dcount(ProcessCommandLine), Tools = make_set(FileName, 20),
+  SampleCommands = make_set(ProcessCommandLine, 25), FirstSeen = min(TimeStamp),
+  LastSeen = max(Timestamp)
+  by DeviceId, DeviceName, InitiatingProcessFileName, bin(Timestamp, 5m)
+| where DistinctCommands >= 10
+| order by DistinctCommands desc
