@@ -1,0 +1,24 @@
+// Script files created or changed by web server or database server processes
+// Creates a dynamic array containing common server-side executable web file extension.
+let ScriptExtension = dynamic(["php", "phtml", "jsp", "jspx", "asp", "aspx", "ashx","asmx"]);
+// Setting WebServerProcesses dynamic variable to various server technologies
+let WebServerProcesses = dynamic(["w3wp.exe", "httpd", "apache2", "nginx", "lighttpd", "java", "node"]);
+// Creates a list of database server processes.
+let DatabaseProcesses = dynamic(["mysqld", "mariabd", "postgres", "sqlservr", "sqlservr.exe"]);
+DeviceFileEvents
+| where ActionType in ("FileCreated", "FileModified", "FileRenamed")
+| extend Extension = tolower(extract(@"\.([^.]+$", 1, FileName))
+| where Extension in (ScriptExtensions)
+// Looks at the process repsonsible for the file operation
+| where InitiatingProcessFileName in~ (WebServerProcesses)
+  or InitiatingProcessFileName in~ (DatabaseProcesses)
+  or InitiatingProcessFileName startswith "php"
+// Groups related events and produces statistics and counts distinct file names.
+| summarize Files = dcount(FileName), FileNames = Make_set(FileName, 25),
+// Stores folders involved useful for identifying affected web roots C:\inetpub\wwwroot\
+  Folders = make_set(FolderPath, 10),
+// Counts how many file operations came from database processes.
+  DatabaseWrites = countif(InitiatingProcessFileName in~ (DatabaseProcesses))
+  by DeviceId, DeviceName, InitiatingProcessFileName, bin(Timestamp, 10m)
+| where DatabaseWrites > 0 or Files >= 3
+| order by DatabaseWrites desc, Files desc
