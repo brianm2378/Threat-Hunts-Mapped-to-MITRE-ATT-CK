@@ -1,3 +1,4 @@
+// The intent of this query is to look for exploit activity of vulnerable web/internet facing web applications. 
 // Shells and download tools started by web application server processess
 // Setting WebServerProcessess dynamic variable to various server technologies
 let WebServerProcesses = dynamic([ "w3wp.exe", "httpd", "apache2", "nginx", "lightpd", "java", "node"]);
